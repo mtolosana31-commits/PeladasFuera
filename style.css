@@ -256,6 +256,13 @@ body {
     z-index: 2;
 }
 
+#traffic-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+}
+
 /* Cielo degradado — FUERA del mundo 3D */
 #sky-gradient {
     position: absolute;
@@ -529,6 +536,7 @@ body {
 #ui-layer {
     position: absolute;
     inset: 0;
+    z-index: 5;
     pointer-events: none;
 }
 
