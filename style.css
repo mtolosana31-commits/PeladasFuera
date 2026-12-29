@@ -381,6 +381,7 @@ body {
     border-radius: 50%;
     overflow: hidden;
     border: 3px solid var(--danger);
+    will-change: transform, opacity;
     box-shadow:
         0 0 25px var(--danger-glow),
         0 0 60px rgba(255, 23, 68, 0.15),
@@ -444,17 +445,35 @@ body {
     50%      { transform: scale(1.12); opacity: 0.7; }
 }
 
+.obstacle.approaching {
+    border-color: #ff9a5c;
+    box-shadow:
+        0 0 28px rgba(255, 91, 48, 0.9),
+        0 0 72px rgba(255, 23, 68, 0.38),
+        inset 0 0 18px rgba(255, 23, 68, 0.35);
+}
+
+.obstacle.imminent {
+    border-color: #fff1d6;
+    animation: imminentPulse 0.38s ease-in-out infinite alternate;
+}
+
+@keyframes imminentPulse {
+    from { box-shadow: 0 0 28px rgba(255, 23, 68, 0.78), 0 0 58px rgba(255, 23, 68, 0.38); }
+    to { box-shadow: 0 0 42px rgba(255, 23, 68, 1), 0 0 88px rgba(255, 23, 68, 0.72); }
+}
+
 /* Obstacle hit state */
 .obstacle.hit {
     border-color: #fff;
     box-shadow: 0 0 50px rgba(255,255,255,0.8), 0 0 100px var(--danger-glow);
-    animation: obsExplode 0.4s ease-out forwards;
+    animation: obsImpact 0.4s ease-out forwards;
 }
 
-@keyframes obsExplode {
-    0%   { transform: scale(1); opacity: 1; }
-    50%  { transform: scale(1.6); opacity: 0.7; }
-    100% { transform: scale(2); opacity: 0; }
+@keyframes obsImpact {
+    0%   { filter: brightness(1); opacity: 1; }
+    50%  { filter: brightness(2.2); opacity: 0.72; }
+    100% { filter: brightness(2.6); opacity: 0; }
 }
 
 /* ==========================================
@@ -557,6 +576,40 @@ body {
     letter-spacing: 1.4px;
     transform: translateX(-50%);
     pointer-events: none;
+}
+
+.danger-warning {
+    position: absolute;
+    left: 50%;
+    bottom: 91px;
+    z-index: 20;
+    max-width: calc(100% - 24px);
+    padding: 9px 14px;
+    border: 1px solid rgba(255, 128, 96, 0.7);
+    border-radius: 999px;
+    background: rgba(43, 8, 22, 0.92);
+    box-shadow: 0 0 24px rgba(255, 23, 68, 0.34);
+    color: #ffe4dc;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 1.1px;
+    text-align: center;
+    white-space: nowrap;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.danger-warning.imminent {
+    border-color: #fff0dc;
+    background: rgba(110, 12, 30, 0.96);
+    color: #fff;
+    box-shadow: 0 0 30px rgba(255, 23, 68, 0.72);
+    animation: dangerWarningPulse 0.38s ease-in-out infinite alternate;
+}
+
+@keyframes dangerWarningPulse {
+    from { filter: brightness(1); }
+    to { filter: brightness(1.4); }
 }
 
 @keyframes playerGlow {

@@ -36,6 +36,7 @@ const bgCanvas = document.getElementById('bg-canvas');
 const crashedFace = document.getElementById('crashed-face');
 const playerShadow = document.getElementById('player-shadow');
 const shieldIndicator = document.getElementById('shield-indicator');
+const dangerWarning = document.getElementById('danger-warning');
 
 const btnLeft = document.getElementById('btn-left');
 const btnRight = document.getElementById('btn-right');
@@ -66,6 +67,7 @@ let lastObstacleImageIndex = -1;
 let lastCrashedImage = '';
 let lastObstacleLane = null;
 let repeatedObstacleLaneCount = 0;
+let recentObstacleLanes = [];
 let hasShield = false;
 
 // Jugador
@@ -79,6 +81,13 @@ const playerSpeed = 13;
 const groundY = 0;
 const lanes = [-180, 0, 180];
 const swipeThreshold = 32;
+const PLAYER_HALF_WIDTH = 23;
+const PLAYER_HALF_HEIGHT = 23;
+const OBSTACLE_HALF_WIDTH = 50;
+const OBSTACLE_HALF_HEIGHT = 50;
+const OBSTACLE_SPAWN_Z = -2400;
+const OBSTACLE_WARNING_Z = -620;
+const OBSTACLE_IMMINENT_Z = -190;
 
 // Teclas
 const keys = { left: false, right: false };
@@ -183,6 +192,7 @@ function init() {
     lastCrashedImage = '';
     lastObstacleLane = null;
     repeatedObstacleLaneCount = 0;
+    recentObstacleLanes = [];
     hasShield = false;
     keys.left = false;
     keys.right = false;
@@ -197,6 +207,9 @@ function init() {
 
     playerElement.classList.remove('shielded');
     shieldIndicator.classList.add('hidden');
+    dangerWarning.classList.add('hidden');
+    dangerWarning.classList.remove('imminent');
+    dangerWarning.textContent = '';
     scoreElement.innerText = '0';
     speedElement.innerText = '1.0x';
     gameOverScreen.classList.add('hidden');
@@ -350,14 +363,12 @@ function update(timestamp) {
         obs.previousZ = obs.z;
         obs.z += gameSpeed * frameScale;
 
-        // Solo aplicar translate3d — SIN scale adicional
-        // CSS perspective se encarga de hacer crecer el obstáculo naturalmente
-        obs.element.style.transform = `translate3d(${obs.x}px, -${obs.y}px, ${obs.z}px)`;
-
-        // Opacidad: fade in suave desde el horizonte
-        // z va de -2000 (lejos) a +400 (pasó la cámara)
-        // Queremos: invisible a z=-2000, visible a z=-1500, full a z=-800
-        obs.element.style.opacity = getDepthOpacity(obs.z);
+        // Keep the obstacle on the runner's ground line; perspective carries it
+        // from the horizon down to the player as it approaches the camera.
+        obs.element.style.transform = `translate3d(${obs.x}px, ${-obs.y}px, ${obs.z}px)`;
+        obs.element.style.opacity = getObstacleOpacity(obs.z);
+        obs.element.classList.toggle('approaching', obs.z >= OBSTACLE_WARNING_Z);
+        obs.element.classList.toggle('imminent', obs.z >= OBSTACLE_IMMINENT_Z);
 
         // ==========================================
         // COLISIÓN
@@ -367,11 +378,9 @@ function update(timestamp) {
         if (crossingProgress !== null && !obs.hit) {
             const playerXAtCrossing = lerp(previousX, playerX, crossingProgress);
             const playerYAtCrossing = lerp(previousY, playerY, crossingProgress);
-            const playerHalfW = 23;
-            const obstacleHalfW = 50;
-            const obstacleHeight = 75;
-            const hitX = Math.abs(obs.x - playerXAtCrossing) <= playerHalfW + obstacleHalfW;
-            const hitY = playerYAtCrossing < obstacleHeight;
+            const hitX = Math.abs(obs.x - playerXAtCrossing)
+                <= PLAYER_HALF_WIDTH + OBSTACLE_HALF_WIDTH;
+            const hitY = playerYAtCrossing < PLAYER_HALF_HEIGHT + OBSTACLE_HALF_HEIGHT;
 
             if (hitX && hitY) {
                 obs.hit = true;
@@ -391,6 +400,31 @@ function update(timestamp) {
             obs.element.remove();
             obstacles.splice(i, 1);
         }
+    }
+
+    const activeThreat = obstacles.find(obs => {
+        if (obs.z < OBSTACLE_WARNING_Z
+            || obs.z > 80
+            || Math.abs(obs.x - playerX) > PLAYER_HALF_WIDTH + OBSTACLE_HALF_WIDTH) {
+            return false;
+        }
+
+        const framesToImpact = Math.max(0, -obs.z / gameSpeed);
+        const projectedPlayerY = playerY + velocityY * framesToImpact
+            - gravity * framesToImpact * (framesToImpact + 1) / 2;
+        return projectedPlayerY < PLAYER_HALF_HEIGHT + OBSTACLE_HALF_HEIGHT;
+    });
+    if (activeThreat) {
+        const imminent = activeThreat.z >= OBSTACLE_IMMINENT_Z;
+        dangerWarning.textContent = imminent
+            ? '¡PELIGRO! A PUNTO DE CHOCAR'
+            : 'OBSTÁCULO EN TU CARRIL';
+        dangerWarning.classList.toggle('imminent', imminent);
+        dangerWarning.classList.remove('hidden');
+    } else {
+        dangerWarning.classList.add('hidden');
+        dangerWarning.classList.remove('imminent');
+        dangerWarning.textContent = '';
     }
 
     // Puntuación y dificultad
@@ -424,6 +458,11 @@ function getDepthOpacity(z) {
     if (z < -1800) return '0';
     if (z < -800) return ((z + 1800) / 1000).toFixed(2);
     return '1';
+}
+
+function getObstacleOpacity(z) {
+    if (z < OBSTACLE_SPAWN_Z) return '0';
+    return clamp((z - OBSTACLE_SPAWN_Z) / 1500, 0, 1).toFixed(2);
 }
 
 function collectShield() {
@@ -485,29 +524,35 @@ function spawnObstacle() {
     img.draggable = false;
     obstacleEl.appendChild(img);
 
-    const availableLanes = repeatedObstacleLaneCount >= 2
-        ? lanes.filter(lane => lane !== lastObstacleLane)
+    const lastTwoLanesDiffer = recentObstacleLanes.length === 2
+        && recentObstacleLanes[0] !== recentObstacleLanes[1];
+    let availableLanes = lastTwoLanesDiffer
+        ? lanes.filter(lane => recentObstacleLanes.includes(lane))
         : lanes;
+    if (repeatedObstacleLaneCount >= 2) {
+        availableLanes = availableLanes.filter(lane => lane !== lastObstacleLane);
+    }
     const randomLane = availableLanes[Math.floor(Math.random() * availableLanes.length)];
     repeatedObstacleLaneCount = randomLane === lastObstacleLane
         ? repeatedObstacleLaneCount + 1
         : 1;
     lastObstacleLane = randomLane;
+    recentObstacleLanes.push(randomLane);
+    if (recentObstacleLanes.length > 2) recentObstacleLanes.shift();
 
-    // Empezar LEJOS — a z=-2000
-    // Con perspective=700px, un objeto a z=-2000 se ve a scale 700/(700+2000) ≈ 0.26
-    // Es decir 26% de su tamaño → 26px de un obstáculo de 100px → visible como un punto
-    // Se irá agrandando naturalmente mientras se acerca a z=0
-    obstacleEl.style.opacity = '0'; // Empieza invisible, el loop lo fade-in
+    // At z=0, align the obstacle center with the runner's center. Negative z
+    // naturally projects it toward the horizon through the container perspective.
+    const obstacleY = gameContainer.clientHeight / 2 - (gameContainer.clientHeight - 58);
+    obstacleEl.style.opacity = '0.01';
 
     world.appendChild(obstacleEl);
 
     obstacles.push({
         element: obstacleEl,
         x: randomLane,
-        y: 50,
-        z: -2000,       // Punto de spawn visible en el horizonte
-        previousZ: -2000,
+        y: obstacleY,
+        z: OBSTACLE_SPAWN_Z,
+        previousZ: OBSTACLE_SPAWN_Z,
         hit: false,
         imageSrc: imageSrc
     });
@@ -524,8 +569,8 @@ function scheduleNextObstacle(delay = getObstacleDelay()) {
 }
 
 function getObstacleDelay() {
-    const minDelay = Math.max(650, 1200 - score * 2.5);
-    const maxDelay = Math.max(1300, 2200 - score * 4);
+    const minDelay = Math.max(950, 1200 - score * 2.5);
+    const maxDelay = Math.max(1600, 2200 - score * 4);
     return Math.random() * (maxDelay - minDelay) + minDelay;
 }
 
