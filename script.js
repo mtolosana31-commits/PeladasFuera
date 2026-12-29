@@ -14,6 +14,7 @@ const obstacleImages = [
 // ELEMENTOS DEL DOM
 // ==========================================
 const world = document.getElementById('world');
+const trafficLayer = document.getElementById('traffic-layer');
 const ground = document.getElementById('ground');
 const laneLines = document.querySelectorAll('.lane-line');
 const playerElement = document.getElementById('player');
@@ -340,7 +341,7 @@ function update(timestamp) {
         const pickup = pickups[i];
         pickup.previousZ = pickup.z;
         pickup.z += gameSpeed * frameScale;
-        pickup.element.style.transform = `translate3d(${pickup.x}px, -${pickup.y}px, ${pickup.z}px)`;
+        pickup.element.style.transform = getProjectedTransform(pickup.x, pickup.y, pickup.z);
         pickup.element.style.opacity = getDepthOpacity(pickup.z);
 
         const crossingProgress = getCrossingProgress(pickup.previousZ, pickup.z);
@@ -370,7 +371,7 @@ function update(timestamp) {
 
         // Keep the obstacle on the runner's ground line; perspective carries it
         // from the horizon down to the player as it approaches the camera.
-        obs.element.style.transform = `translate3d(${obs.x}px, ${-obs.y}px, ${obs.z}px)`;
+        obs.element.style.transform = getProjectedTransform(obs.x, obs.y, obs.z);
         obs.element.style.opacity = getObstacleOpacity(obs.z);
         obs.element.classList.toggle('approaching', obs.z >= OBSTACLE_WARNING_Z);
         obs.element.classList.toggle('imminent', obs.z >= OBSTACLE_IMMINENT_Z);
@@ -449,6 +450,15 @@ function update(timestamp) {
 // ==========================================
 function lerp(a, b, t) { return a + (b - a) * t; }
 function clamp(val, min, max) { return Math.max(min, Math.min(max, val)); }
+
+function getProjectedTransform(x, y, z) {
+    const height = gameContainer.clientHeight;
+    const perspective = 700 / (700 - z);
+    const perspectiveOriginY = height * 0.42;
+    const objectCenterY = height / 2 - y + playerY;
+    const projectedY = perspectiveOriginY + (objectCenterY - perspectiveOriginY) * perspective;
+    return `translate3d(${(x - playerX) * perspective}px, ${projectedY - height / 2}px, 0) scale(${perspective})`;
+}
 
 function getCrossingProgress(previousZ, currentZ) {
     if (previousZ > 50 || currentZ < -50) return null;
@@ -552,7 +562,7 @@ function spawnObstacle() {
         - (gameContainer.clientHeight - RUNNER_CENTER_FROM_BOTTOM);
     obstacleEl.style.opacity = '0.52';
 
-    world.appendChild(obstacleEl);
+    trafficLayer.appendChild(obstacleEl);
 
     obstacles.push({
         element: obstacleEl,
@@ -594,7 +604,7 @@ function spawnShieldPickup() {
 
     const availableLanes = lanes.filter(lane => lane !== lastObstacleLane);
     const x = availableLanes[Math.floor(Math.random() * availableLanes.length)];
-    world.appendChild(element);
+    trafficLayer.appendChild(element);
     pickups.push({
         element,
         x,
