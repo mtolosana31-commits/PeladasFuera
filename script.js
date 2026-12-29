@@ -20,10 +20,13 @@ const scoreElement = document.getElementById('score-value');
 const speedElement = document.getElementById('speed-value');
 const highscoreElement = document.getElementById('highscore-value');
 const gameOverScreen = document.getElementById('game-over');
+const pauseScreen = document.getElementById('pause-screen');
 const finalScoreElement = document.getElementById('final-score');
 const finalHighscoreElement = document.getElementById('final-highscore');
 const newRecordElement = document.getElementById('new-record');
 const restartButton = document.getElementById('restart-button');
+const resumeButton = document.getElementById('resume-button');
+const pauseButton = document.getElementById('pause-button');
 const startScreen = document.getElementById('start-screen');
 const startButton = document.getElementById('start-button');
 const collisionFlash = document.getElementById('collision-flash');
@@ -31,6 +34,8 @@ const gameContainer = document.getElementById('game-container');
 const touchControls = document.getElementById('touch-controls');
 const bgCanvas = document.getElementById('bg-canvas');
 const crashedFace = document.getElementById('crashed-face');
+const playerShadow = document.getElementById('player-shadow');
+const shieldIndicator = document.getElementById('shield-indicator');
 
 const btnLeft = document.getElementById('btn-left');
 const btnRight = document.getElementById('btn-right');
@@ -40,14 +45,28 @@ const btnJump = document.getElementById('btn-jump');
 // VARIABLES DEL JUEGO
 // ==========================================
 let isGameRunning = false;
+let isPaused = false;
+let resumeAfterVisibility = false;
+let focusBeforePause = null;
 let score = 0;
 let highScore = parseInt(localStorage.getItem('fuckPeladasHighScore')) || 0;
-let gameSpeed = 8;           // MUCHO más lento — los obstáculos se ven venir
+let gameSpeed = 8;
 const BASE_SPEED = 8;
+const MAX_SPEED = 18;
+const TARGET_FRAME_MS = 1000 / 60;
 let obstacleTimer = null;
+let pickupTimer = null;
+let nextObstacleAt = 0;
+let nextPickupAt = 0;
+let remainingSpawnDelay = 0;
+let remainingPickupDelay = 0;
 let gameLoop = null;
+let lastFrameTime = 0;
 let lastObstacleImageIndex = -1;
 let lastCrashedImage = '';
+let lastObstacleLane = null;
+let repeatedObstacleLaneCount = 0;
+let hasShield = false;
 
 // Jugador
 let playerX = 0;
@@ -67,6 +86,7 @@ let touchStart = null;
 
 // Obstáculos
 let obstacles = [];
+let pickups = [];
 let groundOffsetZ = 0;
 
 // ==========================================
@@ -74,18 +94,25 @@ let groundOffsetZ = 0;
 // ==========================================
 const bgCtx = bgCanvas.getContext('2d');
 let stars = [];
+let backgroundFrame = null;
+let backgroundWidth = 0;
+let backgroundHeight = 0;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 function initBackground() {
-    bgCanvas.width = window.innerWidth;
-    bgCanvas.height = window.innerHeight;
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    backgroundWidth = window.innerWidth;
+    backgroundHeight = window.innerHeight;
+    bgCanvas.width = Math.round(backgroundWidth * pixelRatio);
+    bgCanvas.height = Math.round(backgroundHeight * pixelRatio);
+    bgCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     stars = [];
 
-    // Estrellas estáticas con twinkle suave
-    const count = Math.floor((bgCanvas.width * bgCanvas.height) / 5000);
+    const count = Math.min(180, Math.floor((backgroundWidth * backgroundHeight) / 6500));
     for (let i = 0; i < count; i++) {
         stars.push({
-            x: Math.random() * bgCanvas.width,
-            y: Math.random() * bgCanvas.height,
+            x: Math.random() * backgroundWidth,
+            y: Math.random() * backgroundHeight,
             r: Math.random() * 1.4 + 0.3,
             twinkleSpeed: Math.random() * 0.008 + 0.002, // MUY suave
             twinklePhase: Math.random() * Math.PI * 2,
@@ -95,33 +122,43 @@ function initBackground() {
 }
 
 function drawBackground(time) {
-    bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+    bgCtx.clearRect(0, 0, backgroundWidth, backgroundHeight);
 
-    // Nebulosa sutil estática
     const nebGrad = bgCtx.createRadialGradient(
-        bgCanvas.width * 0.3, bgCanvas.height * 0.35, 0,
-        bgCanvas.width * 0.3, bgCanvas.height * 0.35, bgCanvas.width * 0.45
+        backgroundWidth * 0.3, backgroundHeight * 0.35, 0,
+        backgroundWidth * 0.3, backgroundHeight * 0.35, backgroundWidth * 0.45
     );
     nebGrad.addColorStop(0, 'rgba(40, 0, 80, 0.06)');
     nebGrad.addColorStop(1, 'transparent');
     bgCtx.fillStyle = nebGrad;
     bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
 
-    // Estrellas con twinkle MUY suave
     stars.forEach(s => {
-        const alpha = s.baseAlpha + Math.sin(time * s.twinkleSpeed + s.twinklePhase) * 0.15;
+        const alpha = reducedMotion.matches
+            ? s.baseAlpha
+            : s.baseAlpha + Math.sin(time * s.twinkleSpeed + s.twinklePhase) * 0.15;
         bgCtx.beginPath();
         bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
         bgCtx.fillStyle = `rgba(255,255,255,${Math.max(0.05, alpha)})`;
         bgCtx.fill();
     });
 
-    requestAnimationFrame(drawBackground);
+    if (!reducedMotion.matches && !document.hidden) {
+        backgroundFrame = requestAnimationFrame(drawBackground);
+    }
 }
 
 initBackground();
-drawBackground(0);
-window.addEventListener('resize', initBackground);
+drawBackground(performance.now());
+window.addEventListener('resize', () => {
+    initBackground();
+    if (backgroundFrame !== null) cancelAnimationFrame(backgroundFrame);
+    drawBackground(performance.now());
+});
+reducedMotion.addEventListener('change', () => {
+    if (backgroundFrame !== null) cancelAnimationFrame(backgroundFrame);
+    drawBackground(performance.now());
+});
 
 // ==========================================
 // INIT
@@ -129,55 +166,131 @@ window.addEventListener('resize', initBackground);
 highscoreElement.innerText = highScore;
 
 function init() {
+    cancelAnimationFrame(gameLoop);
+    clearTimeout(obstacleTimer);
+    clearTimeout(pickupTimer);
     isGameRunning = true;
+    isPaused = false;
+    resumeAfterVisibility = false;
+    remainingSpawnDelay = 0;
+    remainingPickupDelay = 0;
     score = 0;
     gameSpeed = BASE_SPEED;
     playerX = 0;
     playerY = groundY;
     velocityY = 0;
     velocityX = 0;
+    lastCrashedImage = '';
+    lastObstacleLane = null;
+    repeatedObstacleLaneCount = 0;
+    hasShield = false;
+    keys.left = false;
+    keys.right = false;
+    touchStart = null;
 
     obstacles.forEach(obs => obs.element.remove());
     obstacles = [];
+    pickups.forEach(pickup => pickup.element.remove());
+    pickups = [];
 
     document.querySelectorAll('.collision-particle').forEach(p => p.remove());
 
+    playerElement.classList.remove('shielded');
+    shieldIndicator.classList.add('hidden');
     scoreElement.innerText = '0';
     speedElement.innerText = '1.0x';
     gameOverScreen.classList.add('hidden');
+    pauseScreen.classList.add('hidden');
     startScreen.classList.add('hidden');
     touchControls.classList.remove('hidden');
+    updatePauseButton();
 
     collisionFlash.classList.remove('active');
+    collisionFlash.classList.remove('shield-break');
     collisionFlash.style.opacity = '0';
     gameContainer.classList.remove('screen-shake');
 
+    lastFrameTime = performance.now();
     gameLoop = requestAnimationFrame(update);
     scheduleNextObstacle();
+    scheduleNextPickup();
+}
+
+function updatePauseButton() {
+    pauseButton.textContent = isPaused ? '▶' : 'Ⅱ';
+    pauseButton.setAttribute('aria-label', isPaused ? 'Reanudar partida' : 'Pausar partida');
+    pauseButton.setAttribute('aria-pressed', String(isPaused));
+}
+
+function pauseGame() {
+    if (!isGameRunning) return;
+
+    focusBeforePause = document.activeElement;
+    isGameRunning = false;
+    isPaused = true;
+    cancelAnimationFrame(gameLoop);
+    clearTimeout(obstacleTimer);
+    clearTimeout(pickupTimer);
+    remainingSpawnDelay = Math.max(0, nextObstacleAt - performance.now());
+    remainingPickupDelay = Math.max(0, nextPickupAt - performance.now());
+    keys.left = false;
+    keys.right = false;
+    touchStart = null;
+    pauseScreen.classList.remove('hidden');
+    updatePauseButton();
+    resumeButton.focus({ preventScroll: true });
+}
+
+function resumeGame() {
+    if (!isPaused) return;
+
+    const elementToRestoreFocus = focusBeforePause;
+    focusBeforePause = null;
+    isPaused = false;
+    isGameRunning = true;
+    pauseScreen.classList.add('hidden');
+    lastFrameTime = performance.now();
+    gameLoop = requestAnimationFrame(update);
+    scheduleNextObstacle(remainingSpawnDelay);
+    scheduleNextPickup(remainingPickupDelay);
+    remainingSpawnDelay = 0;
+    remainingPickupDelay = 0;
+    updatePauseButton();
+    if (elementToRestoreFocus instanceof HTMLElement
+        && elementToRestoreFocus !== document.body
+        && elementToRestoreFocus !== document.documentElement
+        && elementToRestoreFocus.getClientRects().length > 0) {
+        elementToRestoreFocus.focus({ preventScroll: true });
+    } else if (pauseButton.getClientRects().length > 0) {
+        pauseButton.focus({ preventScroll: true });
+    }
 }
 
 // ==========================================
 // GAME LOOP
 // ==========================================
-function update() {
+function update(timestamp) {
     if (!isGameRunning) return;
 
+    const frameScale = clamp((timestamp - lastFrameTime) / TARGET_FRAME_MS, 0, 3);
+    lastFrameTime = timestamp;
     const previousX = playerX;
     const previousY = playerY;
 
     // Movimiento lateral suave
-    if (keys.left) velocityX = lerp(velocityX, -playerSpeed, 0.22);
-    else if (keys.right) velocityX = lerp(velocityX, playerSpeed, 0.22);
-    else velocityX *= 0.8;
+    const steering = 1 - Math.pow(0.78, frameScale);
+    if (keys.left) velocityX = lerp(velocityX, -playerSpeed, steering);
+    else if (keys.right) velocityX = lerp(velocityX, playerSpeed, steering);
+    else velocityX *= Math.pow(0.8, frameScale);
 
     if (Math.abs(velocityX) < 0.4) velocityX = 0;
 
-    playerX += velocityX;
+    playerX += velocityX * frameScale;
     playerX = clamp(playerX, -280, 280);
 
     // Salto
-    velocityY -= gravity;
-    playerY += velocityY;
+    velocityY -= gravity * frameScale;
+    playerY += velocityY * frameScale;
 
     if (playerY <= groundY) {
         playerY = groundY;
@@ -193,17 +306,41 @@ function update() {
     playerElement.style.transform = `translateY(${-playerY}px) rotateZ(${tilt}deg)`;
 
     // Sombra del jugador
-    const shadow = document.getElementById('player-shadow');
-    if (shadow) {
+    if (playerShadow) {
         const shadowScale = Math.max(0.3, 1 - (playerY / 250));
-        shadow.style.transform = `translateX(-50%) scale(${shadowScale})`;
-        shadow.style.opacity = shadowScale * 0.7;
+        playerShadow.style.transform = `translateX(-50%) scale(${shadowScale})`;
+        playerShadow.style.opacity = shadowScale * 0.7;
     }
 
     // Mover suelo — velocidad reducida para no marear
-    groundOffsetZ += gameSpeed * 0.4;
+    groundOffsetZ += gameSpeed * 0.4 * frameScale;
     if (groundOffsetZ > 60) groundOffsetZ -= 60;
     ground.style.transform = `rotateX(85deg) translateZ(-50px) translateY(${groundOffsetZ}px)`;
+
+    // Los núcleos de escudo se pueden recoger aunque el obstáculo esté pasando en el mismo fotograma.
+    for (let i = pickups.length - 1; i >= 0; i--) {
+        const pickup = pickups[i];
+        pickup.previousZ = pickup.z;
+        pickup.z += gameSpeed * frameScale;
+        pickup.element.style.transform = `translate3d(${pickup.x}px, -${pickup.y}px, ${pickup.z}px)`;
+        pickup.element.style.opacity = getDepthOpacity(pickup.z);
+
+        const crossingProgress = getCrossingProgress(pickup.previousZ, pickup.z);
+        if (crossingProgress !== null) {
+            const playerXAtCrossing = lerp(previousX, playerX, crossingProgress);
+            if (Math.abs(pickup.x - playerXAtCrossing) <= 45) {
+                pickup.element.remove();
+                pickups.splice(i, 1);
+                collectShield();
+                continue;
+            }
+        }
+
+        if (pickup.z > 500) {
+            pickup.element.remove();
+            pickups.splice(i, 1);
+        }
+    }
 
     // ==========================================
     // ACTUALIZAR OBSTÁCULOS
@@ -211,7 +348,7 @@ function update() {
     for (let i = obstacles.length - 1; i >= 0; i--) {
         let obs = obstacles[i];
         obs.previousZ = obs.z;
-        obs.z += gameSpeed;
+        obs.z += gameSpeed * frameScale;
 
         // Solo aplicar translate3d — SIN scale adicional
         // CSS perspective se encarga de hacer crecer el obstáculo naturalmente
@@ -220,30 +357,14 @@ function update() {
         // Opacidad: fade in suave desde el horizonte
         // z va de -2000 (lejos) a +400 (pasó la cámara)
         // Queremos: invisible a z=-2000, visible a z=-1500, full a z=-800
-        const fadeStart = -1800;
-        const fadeFull = -800;
-        if (obs.z < fadeStart) {
-            obs.element.style.opacity = '0';
-        } else if (obs.z < fadeFull) {
-            const t = (obs.z - fadeStart) / (fadeFull - fadeStart); // 0→1
-            obs.element.style.opacity = t.toFixed(2);
-        } else {
-            obs.element.style.opacity = '1';
-        }
+        obs.element.style.opacity = getDepthOpacity(obs.z);
 
         // ==========================================
         // COLISIÓN
         // ==========================================
         // Comprueba el volumen de profundidad para no omitir colisiones entre fotogramas.
-        const collisionStartZ = -50;
-        const collisionEndZ = 50;
-        const crossedPlayerDepth = obs.previousZ <= collisionEndZ && obs.z >= collisionStartZ;
-        if (crossedPlayerDepth && !obs.hit) {
-            const zDistance = obs.z - obs.previousZ;
-            const collisionZ = clamp(0, obs.previousZ, obs.z);
-            const crossingProgress = zDistance === 0
-                ? 0
-                : clamp((collisionZ - obs.previousZ) / zDistance, 0, 1);
+        const crossingProgress = getCrossingProgress(obs.previousZ, obs.z);
+        if (crossingProgress !== null && !obs.hit) {
             const playerXAtCrossing = lerp(previousX, playerX, crossingProgress);
             const playerYAtCrossing = lerp(previousY, playerY, crossingProgress);
             const playerHalfW = 23;
@@ -254,10 +375,14 @@ function update() {
 
             if (hitX && hitY) {
                 obs.hit = true;
-                lastCrashedImage = obs.imageSrc;
                 obs.element.classList.add('hit');
-                triggerCollision();
-                return;
+                if (hasShield) {
+                    consumeShield();
+                } else {
+                    lastCrashedImage = obs.imageSrc;
+                    triggerCollision();
+                    return;
+                }
             }
         }
 
@@ -269,14 +394,13 @@ function update() {
     }
 
     // Puntuación y dificultad
-    score += 0.1;
+    score += 0.1 * frameScale;
     const displayScore = Math.floor(score);
     scoreElement.innerText = displayScore;
 
     // Dificultad aumenta muy gradualmente
-    const speedMult = (1 + score * 0.002).toFixed(1);
-    speedElement.innerText = speedMult + 'x';
-    gameSpeed = BASE_SPEED + (score * 0.03);
+    gameSpeed = Math.min(BASE_SPEED + score * 0.03, MAX_SPEED);
+    speedElement.innerText = (gameSpeed / BASE_SPEED).toFixed(1) + 'x';
 
     gameLoop = requestAnimationFrame(update);
 }
@@ -286,6 +410,44 @@ function update() {
 // ==========================================
 function lerp(a, b, t) { return a + (b - a) * t; }
 function clamp(val, min, max) { return Math.max(min, Math.min(max, val)); }
+
+function getCrossingProgress(previousZ, currentZ) {
+    if (previousZ > 50 || currentZ < -50) return null;
+
+    const distance = currentZ - previousZ;
+    if (distance === 0) return 0;
+    const collisionZ = clamp(0, previousZ, currentZ);
+    return clamp((collisionZ - previousZ) / distance, 0, 1);
+}
+
+function getDepthOpacity(z) {
+    if (z < -1800) return '0';
+    if (z < -800) return ((z + 1800) / 1000).toFixed(2);
+    return '1';
+}
+
+function collectShield() {
+    hasShield = true;
+    playerElement.classList.add('shielded');
+    shieldIndicator.classList.remove('hidden');
+    score += 10;
+    scoreElement.innerText = Math.floor(score);
+    if (navigator.vibrate) navigator.vibrate(24);
+}
+
+function consumeShield() {
+    hasShield = false;
+    playerElement.classList.remove('shielded');
+    shieldIndicator.classList.add('hidden');
+    score += 5;
+    scoreElement.innerText = Math.floor(score);
+
+    collisionFlash.classList.remove('shield-break');
+    void collisionFlash.offsetWidth;
+    collisionFlash.classList.add('shield-break');
+    setTimeout(() => collisionFlash.classList.remove('shield-break'), 500);
+    if (navigator.vibrate) navigator.vibrate([35, 25, 55]);
+}
 
 // ==========================================
 // SALTO
@@ -323,9 +485,14 @@ function spawnObstacle() {
     img.draggable = false;
     obstacleEl.appendChild(img);
 
-    // 3 carriles
-    const lanes = [-180, 0, 180];
-    const randomLane = lanes[Math.floor(Math.random() * lanes.length)];
+    const availableLanes = repeatedObstacleLaneCount >= 2
+        ? lanes.filter(lane => lane !== lastObstacleLane)
+        : lanes;
+    const randomLane = availableLanes[Math.floor(Math.random() * availableLanes.length)];
+    repeatedObstacleLaneCount = randomLane === lastObstacleLane
+        ? repeatedObstacleLaneCount + 1
+        : 1;
+    lastObstacleLane = randomLane;
 
     // Empezar LEJOS — a z=-2000
     // Con perspective=700px, un objeto a z=-2000 se ve a scale 700/(700+2000) ≈ 0.26
@@ -348,13 +515,57 @@ function spawnObstacle() {
     scheduleNextObstacle();
 }
 
-function scheduleNextObstacle() {
-    // Tiempo entre obstáculos — empieza espaciado, se aprieta con la dificultad
-    const minDelay = Math.max(600, 1200 - score * 3);
-    const maxDelay = Math.max(1200, 2200 - score * 5);
-    const delay = Math.random() * (maxDelay - minDelay) + minDelay;
+function scheduleNextObstacle(delay = getObstacleDelay()) {
+    if (!isGameRunning) return;
+
     clearTimeout(obstacleTimer);
+    nextObstacleAt = performance.now() + delay;
     obstacleTimer = setTimeout(spawnObstacle, delay);
+}
+
+function getObstacleDelay() {
+    const minDelay = Math.max(650, 1200 - score * 2.5);
+    const maxDelay = Math.max(1300, 2200 - score * 4);
+    return Math.random() * (maxDelay - minDelay) + minDelay;
+}
+
+function spawnShieldPickup() {
+    if (!isGameRunning) return;
+
+    const element = document.createElement('div');
+    element.className = 'shield-pickup';
+    element.setAttribute('aria-hidden', 'true');
+    const symbol = document.createElement('span');
+    symbol.textContent = '✦';
+    element.appendChild(symbol);
+    element.style.opacity = '0';
+
+    const availableLanes = lanes.filter(lane => lane !== lastObstacleLane);
+    const x = availableLanes[Math.floor(Math.random() * availableLanes.length)];
+    world.appendChild(element);
+    pickups.push({
+        element,
+        x,
+        y: 45,
+        z: -2000,
+        previousZ: -2000
+    });
+
+    scheduleNextPickup();
+}
+
+function scheduleNextPickup(delay = getPickupDelay()) {
+    if (!isGameRunning) return;
+
+    clearTimeout(pickupTimer);
+    nextPickupAt = performance.now() + delay;
+    pickupTimer = setTimeout(spawnShieldPickup, delay);
+}
+
+function getPickupDelay() {
+    const minDelay = Math.max(5000, 7500 - score * 5);
+    const maxDelay = Math.max(7500, 10000 - score * 4);
+    return Math.random() * (maxDelay - minDelay) + minDelay;
 }
 
 // ==========================================
@@ -362,8 +573,17 @@ function scheduleNextObstacle() {
 // ==========================================
 function triggerCollision() {
     isGameRunning = false;
+    isPaused = false;
+    remainingSpawnDelay = 0;
+    remainingPickupDelay = 0;
+    keys.left = false;
+    keys.right = false;
+    touchStart = null;
     cancelAnimationFrame(gameLoop);
     clearTimeout(obstacleTimer);
+    clearTimeout(pickupTimer);
+    pauseScreen.classList.add('hidden');
+    updatePauseButton();
 
     // Flash rojo
     collisionFlash.classList.add('active');
@@ -426,6 +646,11 @@ function gameOver() {
     const finalScore = Math.floor(score);
     finalScoreElement.innerText = finalScore;
 
+    obstacles.forEach(obs => obs.element.remove());
+    obstacles = [];
+    pickups.forEach(pickup => pickup.element.remove());
+    pickups = [];
+
     let isNewRecord = false;
     if (finalScore > highScore) {
         highScore = finalScore;
@@ -452,6 +677,7 @@ function gameOver() {
     }
 
     gameOverScreen.classList.remove('hidden');
+    pauseScreen.classList.add('hidden');
     touchControls.classList.add('hidden');
 }
 
@@ -459,18 +685,30 @@ function gameOver() {
 // CONTROLES
 // ==========================================
 window.addEventListener('keydown', (e) => {
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
-    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if (e.code === 'KeyP' || e.code === 'Escape') {
+        e.preventDefault();
+        if (isGameRunning) pauseGame();
+        else if (isPaused) resumeGame();
+        return;
+    }
+
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
         e.preventDefault();
         if (isGameRunning) {
             jump();
+        } else if (isPaused) {
+            resumeGame();
         } else if (!startScreen.classList.contains('hidden')) {
             init();
         } else if (!gameOverScreen.classList.contains('hidden')) {
             init();
         }
+        return;
     }
+
+    if (!isGameRunning) return;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
 });
 
 window.addEventListener('keyup', (e) => {
@@ -506,22 +744,74 @@ gameContainer.addEventListener('pointerup', (e) => {
 
 gameContainer.addEventListener('pointercancel', () => { touchStart = null; });
 
-// Táctiles
-btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); keys.left = true; });
-btnLeft.addEventListener('touchend', (e) => { e.preventDefault(); keys.left = false; });
-btnLeft.addEventListener('mousedown', () => keys.left = true);
-btnLeft.addEventListener('mouseup', () => keys.left = false);
-btnLeft.addEventListener('mouseleave', () => keys.left = false);
+function bindDirectionButton(button, direction) {
+    const release = (e) => {
+        keys[direction] = false;
+        if (button.hasPointerCapture(e.pointerId)) button.releasePointerCapture(e.pointerId);
+    };
 
-btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); keys.right = true; });
-btnRight.addEventListener('touchend', (e) => { e.preventDefault(); keys.right = false; });
-btnRight.addEventListener('mousedown', () => keys.right = true);
-btnRight.addEventListener('mouseup', () => keys.right = false);
-btnRight.addEventListener('mouseleave', () => keys.right = false);
+    button.addEventListener('pointerdown', (e) => {
+        if (!isGameRunning) return;
+        e.preventDefault();
+        keys[direction] = true;
+        button.setPointerCapture(e.pointerId);
+    });
+    button.addEventListener('pointerup', release);
+    button.addEventListener('pointercancel', release);
+    button.addEventListener('lostpointercapture', () => { keys[direction] = false; });
+}
 
-btnJump.addEventListener('touchstart', (e) => { e.preventDefault(); jump(); });
-btnJump.addEventListener('mousedown', jump);
+bindDirectionButton(btnLeft, 'left');
+bindDirectionButton(btnRight, 'right');
+btnJump.addEventListener('pointerdown', (e) => {
+    if (!isGameRunning) return;
+    e.preventDefault();
+    jump();
+});
+btnJump.addEventListener('click', jump);
 
 // Botones
 startButton.addEventListener('click', init);
 restartButton.addEventListener('click', init);
+pauseButton.addEventListener('click', () => {
+    if (isPaused) resumeGame();
+    else pauseGame();
+});
+resumeButton.addEventListener('click', resumeGame);
+pauseScreen.addEventListener('keydown', (e) => {
+    if (e.code === 'Tab') {
+        e.preventDefault();
+        resumeButton.focus({ preventScroll: true });
+    }
+});
+
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        if (backgroundFrame !== null) cancelAnimationFrame(backgroundFrame);
+        if (isGameRunning) {
+            resumeAfterVisibility = true;
+            pauseGame();
+        }
+        return;
+    }
+
+    drawBackground(performance.now());
+    if (resumeAfterVisibility) {
+        resumeAfterVisibility = false;
+        resumeGame();
+    }
+});
+
+window.addEventListener('blur', () => {
+    if (isGameRunning) {
+        resumeAfterVisibility = true;
+        pauseGame();
+    }
+});
+
+window.addEventListener('focus', () => {
+    if (!document.hidden && resumeAfterVisibility) {
+        resumeAfterVisibility = false;
+        resumeGame();
+    }
+});

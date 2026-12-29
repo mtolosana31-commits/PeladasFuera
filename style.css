@@ -226,6 +226,16 @@ body {
     animation: flashBang 0.6s ease-out forwards;
 }
 
+#collision-flash.shield-break {
+    animation: shieldBreak 0.5s ease-out forwards;
+}
+
+@keyframes shieldBreak {
+    0% { opacity: 0.9; background: radial-gradient(circle at 50% 70%, rgba(119,255,231,0.82), rgba(0,229,255,0.28) 35%, transparent 76%); }
+    45% { opacity: 0.42; }
+    100% { opacity: 0; }
+}
+
 @keyframes flashBang {
     0%   { opacity: 1; background: radial-gradient(circle at 50% 70%, #ff1744 0%, rgba(255,23,68,0.4) 40%, transparent 80%); }
     10%  { opacity: 0.7; background: rgba(255, 255, 255, 0.5); }
@@ -385,6 +395,40 @@ body {
     pointer-events: none;
 }
 
+.shield-pickup {
+    position: absolute;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    left: 50%;
+    top: 50%;
+    margin: -29px 0 0 -29px;
+    border: 2px solid rgba(115, 255, 234, 0.96);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #c3fff4, #29cfbe 44%, #166bb7 100%);
+    box-shadow: 0 0 22px rgba(58, 255, 218, 0.65), inset 0 0 13px rgba(255,255,255,0.65);
+    transform-style: preserve-3d;
+    color: #052d50;
+    font-size: 30px;
+    text-shadow: 0 1px 5px rgba(255,255,255,0.65);
+}
+
+.shield-pickup::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border: 1px solid rgba(138, 255, 232, 0.6);
+    border-radius: 50%;
+    animation: shieldPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes shieldPulse {
+    0%, 100% { transform: scale(0.9); opacity: 0.35; }
+    50% { transform: scale(1.12); opacity: 0.9; }
+}
+
 .obstacle::before {
     content: '';
     position: absolute;
@@ -476,12 +520,43 @@ body {
         0 20px 40px rgba(0, 0, 0, 0.7);
 }
 
+#player.shielded {
+    outline: 2px solid rgba(113, 255, 232, 0.82);
+    outline-offset: 7px;
+    box-shadow:
+        0 0 30px rgba(63, 255, 218, 0.82),
+        0 0 65px rgba(0, 204, 255, 0.35);
+}
+
+#player.shielded #player-glow {
+    border-color: rgba(144, 255, 233, 0.9);
+    box-shadow: 0 0 18px rgba(76, 255, 218, 0.68);
+}
+
 #player-glow {
     position: absolute;
     inset: -3px;
     border-radius: 12px;
     border: 1px solid rgba(0, 229, 255, 0.3);
     animation: playerGlow 2s ease-in-out infinite alternate;
+}
+
+.shield-indicator {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    z-index: 18;
+    padding: 8px 13px;
+    border: 1px solid rgba(105, 255, 224, 0.45);
+    border-radius: 30px;
+    background: rgba(6, 25, 38, 0.88);
+    box-shadow: 0 0 24px rgba(46, 255, 218, 0.16);
+    color: #a8fff0;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 1.4px;
+    transform: translateX(-50%);
+    pointer-events: none;
 }
 
 @keyframes playerGlow {
@@ -591,6 +666,59 @@ body {
 }
 
 .mobile-controls-info { display: none; }
+
+/* ==========================================
+   PAUSE SCREEN
+   ========================================== */
+#pause-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 8, 20, 0.72);
+    backdrop-filter: blur(9px);
+    pointer-events: auto;
+}
+
+.pause-content {
+    width: min(100% - 36px, 420px);
+    padding: 28px 24px;
+    border: 1px solid rgba(114, 241, 255, 0.2);
+    border-radius: 24px;
+    background: linear-gradient(145deg, rgba(19, 23, 49, 0.96), rgba(9, 12, 28, 0.96));
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.42), inset 0 1px rgba(255, 255, 255, 0.07);
+    text-align: center;
+}
+
+.pause-content h2 {
+    margin: 4px 0 8px;
+    color: #eafaff;
+    font-size: clamp(24px, 5vw, 34px);
+    font-weight: 900;
+    letter-spacing: -0.8px;
+}
+
+.pause-content p,
+.pause-hint {
+    color: #aab5d0;
+    font-size: 13px;
+}
+
+.pause-content #resume-button {
+    min-width: 170px;
+    padding: 13px 22px;
+    background: linear-gradient(115deg, #29ddeb, #3e8eff);
+    box-shadow: 0 8px 30px rgba(32, 167, 255, 0.3);
+    font-size: 13px;
+}
+
+.pause-hint {
+    margin-top: 14px;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+}
 
 /* ==========================================
    GAME OVER
@@ -765,13 +893,16 @@ button:focus-visible {
 #touch-controls {
     position: relative;
     width: 100%;
+    max-width: 380px;
     flex: 0 0 auto;
-    display: flex;
+    display: grid;
+    grid-template-columns: 58px minmax(120px, 1fr) 58px 46px;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: 6px;
     min-height: 58px;
-    padding: 2px 8px 0;
+    margin: 0 auto;
+    padding: 2px 2px 0;
     pointer-events: auto;
 }
 
@@ -793,19 +924,27 @@ button:focus-visible {
 #touch-controls #btn-left,
 #touch-controls #btn-right {
     width: 58px;
-    flex: 0 0 58px;
     padding: 0;
 }
 
 #touch-controls #btn-jump {
-    width: min(52vw, 190px);
-    min-width: 140px;
+    width: 100%;
+    min-width: 0;
     background: linear-gradient(115deg, rgba(20, 108, 151, 0.94), rgba(40, 69, 150, 0.94));
     border-color: rgba(123, 236, 255, 0.38);
     color: #efffff;
     font-size: 14px;
     font-weight: 900;
     letter-spacing: 1.4px;
+}
+
+#touch-controls #pause-button {
+    width: 46px;
+    padding: 0;
+    border-color: rgba(184, 197, 226, 0.2);
+    background: rgba(20, 25, 45, 0.94);
+    color: #bdc9e6;
+    font-size: 20px;
 }
 
 #touch-controls button:active {
@@ -902,7 +1041,7 @@ button:focus-visible {
     .crashed-face { width: 76px; height: 76px; margin-bottom: 13px; }
     .stat-value { font-size: 32px; }
     .final-stats { gap: 34px; margin-bottom: 10px; }
-    #touch-controls { gap: 10px; min-height: 56px; padding: 0; }
+    #touch-controls { gap: 6px; min-height: 56px; padding: 0; }
     #touch-controls button { min-height: 50px; border-radius: 15px; }
 }
 
@@ -911,9 +1050,9 @@ button:focus-visible {
     #hud-center { min-width: 70px; padding: 0 8px; }
     #score-value, #highscore-value { font-size: 23px; }
     .start-content { padding-right: 14px; padding-left: 14px; }
-    #touch-controls { gap: 7px; }
-    #touch-controls #btn-left, #touch-controls #btn-right { width: 52px; flex-basis: 52px; }
-    #touch-controls #btn-jump { min-width: 126px; }
+    #touch-controls { grid-template-columns: 48px minmax(110px, 1fr) 48px 42px; gap: 6px; }
+    #touch-controls #btn-left, #touch-controls #btn-right { width: 48px; }
+    #touch-controls #pause-button { width: 42px; }
 }
 
 @media (max-width: 800px) and (max-height: 500px) {
@@ -963,6 +1102,10 @@ button:focus-visible {
     .final-stats { gap: 30px; margin-bottom: 6px; }
     .stat-value { font-size: 28px; }
     #restart-button { margin-top: 8px; padding: 10px 24px; }
+    .pause-content { padding: 18px 20px; }
+    .pause-content h2 { font-size: clamp(23px, 8vh, 30px); }
+    .pause-content #resume-button { min-height: 40px; margin-top: 10px; padding: 9px 20px; }
+    .pause-hint { margin-top: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
