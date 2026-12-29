@@ -58,9 +58,12 @@ const gravity = 1.4;
 const jumpPower = 22;
 const playerSpeed = 13;
 const groundY = 0;
+const lanes = [-180, 0, 180];
+const swipeThreshold = 32;
 
 // Teclas
 const keys = { left: false, right: false };
+let touchStart = null;
 
 // Obstáculos
 let obstacles = [];
@@ -159,6 +162,9 @@ function init() {
 function update() {
     if (!isGameRunning) return;
 
+    const previousX = playerX;
+    const previousY = playerY;
+
     // Movimiento lateral suave
     if (keys.left) velocityX = lerp(velocityX, -playerSpeed, 0.22);
     else if (keys.right) velocityX = lerp(velocityX, playerSpeed, 0.22);
@@ -204,6 +210,7 @@ function update() {
     // ==========================================
     for (let i = obstacles.length - 1; i >= 0; i--) {
         let obs = obstacles[i];
+        obs.previousZ = obs.z;
         obs.z += gameSpeed;
 
         // Solo aplicar translate3d — SIN scale adicional
@@ -227,16 +234,23 @@ function update() {
         // ==========================================
         // COLISIÓN
         // ==========================================
-        // Solo detectar cuando el obstáculo está JUSTO en la posición del jugador
-        // El jugador está en z=0 en el mundo 3D
-        if (obs.z > -40 && obs.z < 40 && !obs.hit) {
-            const playerHalfW = 18;
-            const obsHalfW = 32;
-            const obsHeight = 75;
-
-            const distX = Math.abs(obs.x - playerX);
-            const hitX = distX < (playerHalfW + obsHalfW);
-            const hitY = playerY < obsHeight; // Si el jugador NO está saltando por encima
+        // Comprueba el volumen de profundidad para no omitir colisiones entre fotogramas.
+        const collisionStartZ = -50;
+        const collisionEndZ = 50;
+        const crossedPlayerDepth = obs.previousZ <= collisionEndZ && obs.z >= collisionStartZ;
+        if (crossedPlayerDepth && !obs.hit) {
+            const zDistance = obs.z - obs.previousZ;
+            const collisionZ = clamp(0, obs.previousZ, obs.z);
+            const crossingProgress = zDistance === 0
+                ? 0
+                : clamp((collisionZ - obs.previousZ) / zDistance, 0, 1);
+            const playerXAtCrossing = lerp(previousX, playerX, crossingProgress);
+            const playerYAtCrossing = lerp(previousY, playerY, crossingProgress);
+            const playerHalfW = 23;
+            const obstacleHalfW = 50;
+            const obstacleHeight = 75;
+            const hitX = Math.abs(obs.x - playerXAtCrossing) <= playerHalfW + obstacleHalfW;
+            const hitY = playerYAtCrossing < obstacleHeight;
 
             if (hitX && hitY) {
                 obs.hit = true;
@@ -326,6 +340,7 @@ function spawnObstacle() {
         x: randomLane,
         y: 50,
         z: -2000,       // Punto de spawn visible en el horizonte
+        previousZ: -2000,
         hit: false,
         imageSrc: imageSrc
     });
@@ -462,6 +477,34 @@ window.addEventListener('keyup', (e) => {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
 });
+
+gameContainer.addEventListener('pointerdown', (e) => {
+    if (!isGameRunning || e.pointerType === 'mouse') return;
+    touchStart = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+    gameContainer.setPointerCapture(e.pointerId);
+});
+
+gameContainer.addEventListener('pointerup', (e) => {
+    if (!touchStart || touchStart.pointerId !== e.pointerId) return;
+    const deltaX = e.clientX - touchStart.x;
+    const deltaY = e.clientY - touchStart.y;
+    touchStart = null;
+
+    if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < swipeThreshold) return;
+    if (Math.abs(deltaX) > Math.abs(deltaY)) {
+        const laneIndex = lanes.reduce((nearest, lane, index) =>
+            Math.abs(lane - playerX) < Math.abs(lanes[nearest] - playerX) ? index : nearest, 0);
+        const nextLane = clamp(laneIndex + (deltaX < 0 ? -1 : 1), 0, lanes.length - 1);
+        playerX = lanes[nextLane];
+        velocityX = 0;
+        keys.left = false;
+        keys.right = false;
+    } else if (deltaY < 0) {
+        jump();
+    }
+});
+
+gameContainer.addEventListener('pointercancel', () => { touchStart = null; });
 
 // Táctiles
 btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); keys.left = true; });

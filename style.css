@@ -450,6 +450,8 @@ body {
     opacity: 0.5;
 }
 
+.mobile-controls-info { display: none; }
+
 /* ==========================================
    GAME OVER
    ========================================== */
@@ -655,11 +657,37 @@ button:active {
    RESPONSIVE
    ========================================== */
 @media (max-width: 600px) {
-    #game-container { height: 400px; border-radius: 10px; }
-    #hud { padding: 8px 12px; }
+    body { height: 100vh; height: 100dvh; }
+    #game-wrapper { padding: 0 8px; }
+    #game-container {
+        height: min(58vh, 400px);
+        height: min(58dvh, 400px);
+        min-height: 250px;
+        border-radius: 10px;
+    }
+    #hud { padding: 6px 10px; margin-bottom: 4px; }
+    .hud-label { font-size: 8px; letter-spacing: 1.5px; }
     #score-value, #highscore-value { font-size: 24px; }
-    #start-screen h1 { font-size: 34px; }
+    #speed-value { font-size: 18px; }
+    #start-screen h1 { font-size: clamp(28px, 8vw, 34px); }
     #game-over h2 { font-size: 32px; }
     .stat-value { font-size: 30px; }
     button { padding: 12px 28px; font-size: 15px; }
+    .controls-info { flex-direction: column; gap: 6px; margin-top: 12px; }
+    .controls-info > span:not(.mobile-controls-info) { display: none; }
+    .mobile-controls-info { display: inline; opacity: 0.8; }
+    #touch-controls { bottom: 8px; }
+    #touch-controls button { padding: 12px 16px; font-size: 14px; }
+}
+
+@media (max-width: 800px) and (max-height: 500px) {
+    body { justify-content: flex-start; }
+    #game-wrapper { padding-top: 4px; }
+    #hud { padding-top: 3px; padding-bottom: 3px; }
+    #score-value, #highscore-value { font-size: 20px; }
+    #game-container {
+        height: min(62vh, 300px);
+        height: min(62dvh, 300px);
+        min-height: 200px;
+    }
 }
