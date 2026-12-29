@@ -308,10 +308,33 @@ body {
     z-index: 1;
 }
 
+#horizon-city {
+    position: absolute;
+    z-index: 1;
+    right: 0;
+    bottom: 31%;
+    left: 0;
+    height: 24%;
+    opacity: 0.88;
+    background:
+        repeating-linear-gradient(90deg, transparent 0 7%, rgba(37, 203, 255, 0.16) 7.2% 7.5%, transparent 7.7% 11%),
+        linear-gradient(180deg, rgba(14, 45, 93, 0.88), rgba(7, 17, 47, 0.96));
+    clip-path: polygon(
+        0 100%, 0 55%, 7% 55%, 7% 34%, 12% 34%, 12% 67%,
+        19% 67%, 19% 44%, 25% 44%, 25% 17%, 30% 17%, 30% 63%,
+        37% 63%, 37% 39%, 43% 39%, 43% 57%, 49% 57%, 49% 29%,
+        56% 29%, 56% 61%, 63% 61%, 63% 42%, 69% 42%, 69% 12%,
+        74% 12%, 74% 64%, 81% 64%, 81% 35%, 87% 35%, 87% 58%,
+        94% 58%, 94% 43%, 100% 43%, 100% 100%
+    );
+    filter: drop-shadow(0 -8px 18px rgba(0, 204, 255, 0.2));
+    pointer-events: none;
+}
+
 /* Líneas de carril punteadas */
 .lane-line {
     position: absolute;
-    width: 3px;
+    width: 4px;
     height: 8000px;
     top: 52%;
     transform: rotateX(85deg) translateZ(-48px);
@@ -327,7 +350,7 @@ body {
         transparent 30px,
         transparent 70px
     );
-    opacity: 0.12;
+    opacity: 0.28;
 }
 
 .lane-right {
@@ -339,7 +362,7 @@ body {
         transparent 30px,
         transparent 70px
     );
-    opacity: 0.12;
+    opacity: 0.28;
 }
 
 /* Bordes de la pista */
@@ -370,17 +393,18 @@ body {
    OBSTACLES
    ========================================== */
 .obstacle {
-    width: 100px;
-    height: 100px;
+    width: 92px;
+    height: 116px;
     position: absolute;
     left: 50%;
     top: 50%;
-    margin-left: -50px;
-    margin-top: -50px;
+    margin-left: -46px;
+    margin-top: -58px;
     transform-style: preserve-3d;
-    border-radius: 50%;
+    border-radius: 24px 24px 17px 17px;
     overflow: hidden;
     border: 3px solid var(--danger);
+    background: linear-gradient(155deg, #6d1836, #1a1739 72%);
     will-change: transform, opacity;
     box-shadow:
         0 0 25px var(--danger-glow),
@@ -394,6 +418,7 @@ body {
     object-fit: cover;
     display: block;
     pointer-events: none;
+    filter: saturate(1.12) contrast(1.05);
 }
 
 .shield-pickup {
@@ -433,11 +458,33 @@ body {
 .obstacle::before {
     content: '';
     position: absolute;
-    inset: -6px;
-    border-radius: 50%;
-    border: 2px solid rgba(255, 23, 68, 0.4);
+    inset: 3px;
+    border-radius: 17px 17px 11px 11px;
+    border: 1px solid rgba(255, 224, 224, 0.55);
     animation: obsPulse 1s ease-in-out infinite;
     pointer-events: none;
+    z-index: 1;
+}
+
+.obstacle::after {
+    content: '!';
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1px solid rgba(255, 244, 224, 0.85);
+    border-radius: 50%;
+    background: rgba(215, 25, 61, 0.92);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 1000;
+    line-height: 1;
+    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 0 13px rgba(255, 55, 85, 0.75);
+    z-index: 2;
 }
 
 @keyframes obsPulse {
@@ -489,62 +536,147 @@ body {
    PLAYER
    ========================================== */
 #player {
-    width: 46px;
-    height: 46px;
-    background:
-        linear-gradient(180deg, rgba(255,255,255,0.28), transparent 34%),
-        linear-gradient(145deg, #30f1ff 0%, #00a9e8 52%, #3159dd 100%);
-    border: 1px solid rgba(195, 252, 255, 0.95);
+    width: 58px;
+    height: 84px;
     position: absolute;
-    bottom: 35px;
+    bottom: 24px;
     left: 50%;
-    margin-left: -23px;
-    border-radius: 15px 15px 12px 12px;
-    box-shadow:
-        0 0 20px rgba(0, 229, 255, 0.68),
-        0 8px 26px rgba(0, 0, 0, 0.44);
+    margin-left: -29px;
     z-index: 10;
-    transition: box-shadow 0.15s;
+    transform-origin: center bottom;
+    transition: filter 0.15s;
 }
 
-#player::before {
-    content: '';
+.runner-sprite {
     position: absolute;
-    top: 8px;
-    left: 9px;
-    width: 24px;
-    height: 12px;
-    border: 1px solid rgba(226, 255, 255, 0.92);
-    border-radius: 8px 8px 5px 5px;
-    background: linear-gradient(180deg, rgba(225, 255, 255, 0.82), rgba(31, 169, 226, 0.35));
-    box-shadow: 0 0 10px rgba(173, 255, 255, 0.48);
+    inset: 0;
+    z-index: 1;
+    transform-origin: center bottom;
+    filter: drop-shadow(0 0 12px rgba(0, 229, 255, 0.45));
 }
 
-#player::after {
+.runner-head {
+    position: absolute;
+    top: 5px;
+    left: 18px;
+    width: 23px;
+    height: 23px;
+    border: 2px solid rgba(255, 242, 222, 0.9);
+    border-radius: 48% 48% 44% 44%;
+    background: linear-gradient(145deg, #ffdbb0, #b85e69);
+    box-shadow: inset -4px -3px 0 rgba(87, 30, 58, 0.28), 0 0 9px rgba(255, 191, 157, 0.35);
+}
+
+.runner-head::before {
     content: '';
     position: absolute;
+    top: -4px;
+    left: -1px;
+    width: 22px;
+    height: 11px;
+    border-radius: 12px 12px 5px 5px;
+    background: linear-gradient(100deg, #172139, #39607b);
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+
+.runner-head span {
+    position: absolute;
+    top: 9px;
+    left: 3px;
+    width: 17px;
+    height: 6px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #193c58, #b9ffff 48%, #193c58);
+    box-shadow: 0 0 7px rgba(106, 247, 255, 0.85);
+}
+
+.runner-torso {
+    position: absolute;
+    top: 28px;
     left: 12px;
-    bottom: 6px;
-    width: 20px;
-    height: 3px;
-    border-radius: 4px;
-    background: #d3ffff;
-    box-shadow: 0 0 8px #8dfaff;
+    width: 34px;
+    height: 31px;
+    border: 2px solid rgba(172, 251, 255, 0.8);
+    border-radius: 12px 12px 8px 8px;
+    background:
+        linear-gradient(90deg, transparent 45%, rgba(231, 255, 255, 0.65) 46% 52%, transparent 53%),
+        linear-gradient(145deg, #35f0f3, #0879ce 72%, #174eae);
+    box-shadow: inset 0 -7px 0 rgba(8, 41, 103, 0.35), 0 0 11px rgba(0, 229, 255, 0.38);
+}
+
+.runner-arm {
+    position: absolute;
+    top: 31px;
+    width: 11px;
+    height: 29px;
+    border: 2px solid rgba(163, 246, 255, 0.8);
+    border-radius: 8px;
+    background: linear-gradient(180deg, #2de2ef, #1766bd);
+    transform-origin: top center;
+}
+
+.runner-arm-left { left: 4px; transform: rotate(17deg); }
+.runner-arm-right { right: 4px; transform: rotate(-17deg); }
+
+.runner-leg {
+    position: absolute;
+    top: 55px;
+    width: 13px;
+    height: 25px;
+    border: 2px solid rgba(124, 219, 255, 0.85);
+    border-radius: 5px 5px 8px 8px;
+    background: linear-gradient(180deg, #203f8d, #132956);
+    transform-origin: top center;
+}
+
+.runner-leg-left { left: 15px; }
+.runner-leg-right { right: 15px; }
+
+.runner-leg i {
+    position: absolute;
+    bottom: -3px;
+    left: -4px;
+    width: 19px;
+    height: 7px;
+    border: 1px solid rgba(218, 255, 255, 0.92);
+    border-radius: 7px 9px 5px 5px;
+    background: linear-gradient(90deg, #c8ffff, #39d9ef 62%, #2765c7);
+    box-shadow: 0 0 8px rgba(45, 229, 255, 0.7);
+}
+
+#player.running .runner-leg-left,
+#player.running .runner-arm-right {
+    animation: runSwing 0.24s ease-in-out infinite alternate;
+}
+
+#player.running .runner-leg-right,
+#player.running .runner-arm-left {
+    animation: runSwing 0.24s ease-in-out infinite alternate-reverse;
+}
+
+#player.jumping .runner-sprite {
+    animation: runnerAir 0.28s ease-in-out infinite alternate;
+}
+
+@keyframes runSwing {
+    from { transform: rotate(-24deg); }
+    to { transform: rotate(24deg); }
+}
+
+@keyframes runnerAir {
+    from { translate: 0 0; }
+    to { translate: 0 -5px; }
 }
 
 #player.jumping {
-    box-shadow:
-        0 0 40px var(--accent-glow),
-        0 0 80px rgba(0, 229, 255, 0.2),
-        0 20px 40px rgba(0, 0, 0, 0.7);
+    filter: drop-shadow(0 0 19px rgba(0, 229, 255, 0.72));
 }
 
 #player.shielded {
     outline: 2px solid rgba(113, 255, 232, 0.82);
-    outline-offset: 7px;
-    box-shadow:
-        0 0 30px rgba(63, 255, 218, 0.82),
-        0 0 65px rgba(0, 204, 255, 0.35);
+    outline-offset: 2px;
+    border-radius: 45%;
+    filter: drop-shadow(0 0 13px rgba(63, 255, 218, 0.82));
 }
 
 #player.shielded #player-glow {
@@ -554,9 +686,11 @@ body {
 
 #player-glow {
     position: absolute;
-    inset: -3px;
-    border-radius: 12px;
-    border: 1px solid rgba(0, 229, 255, 0.3);
+    inset: -8px 3px -4px;
+    border-radius: 46%;
+    border: 1px solid rgba(0, 229, 255, 0.34);
+    pointer-events: none;
+    z-index: 0;
     animation: playerGlow 2s ease-in-out infinite alternate;
 }
 
@@ -622,8 +756,8 @@ body {
     bottom: -12px;
     left: 50%;
     transform: translateX(-50%);
-    width: 36px;
-    height: 10px;
+    width: 49px;
+    height: 13px;
     background: radial-gradient(ellipse, rgba(0, 229, 255, 0.3), transparent);
     border-radius: 50%;
 }
