@@ -2,12 +2,10 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>fuckPeladas</title>
-    <meta name="description" content="fuckPeladas — Esquiva las peladas o muere en el intento.">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#070914">
+    <title>Peladas Fuera — Arcade Runner</title>
+    <meta name="description" content="Esquiva, salta y sobrevive en Peladas Fuera, un arcade runner de ritmo creciente.">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,6 +14,15 @@
     <canvas id="bg-canvas"></canvas>
 
     <div id="game-wrapper">
+        <header class="site-header">
+            <div class="brand-mark" aria-hidden="true">PF</div>
+            <div class="brand-copy">
+                <span>ARCADE RUNNER</span>
+                <strong>PELADAS FUERA</strong>
+            </div>
+            <div class="header-tag"><span></span> MODO SUPERVIVENCIA</div>
+        </header>
+
         <!-- HUD Superior -->
         <div id="hud">
             <div id="hud-left">
@@ -61,25 +68,38 @@
                     <div id="player-glow"></div>
                     <div id="player-shadow"></div>
                 </div>
+                <div id="shield-indicator" class="shield-indicator hidden" aria-live="polite">◆ ESCUDO · 1 IMPACTO</div>
+                <div id="danger-warning" class="danger-warning hidden" role="status" aria-live="polite"></div>
 
                 <!-- Pantalla de Inicio -->
                 <div id="start-screen">
                     <div class="start-content">
-                        <h1>fuckPeladas</h1>
-                        <p class="tagline">💀 Esquiva las peladas o muere 💀</p>
-                        <button id="start-button">▶ JUGAR</button>
+                        <div class="start-kicker"><span></span> UNA CARRERA SIN FIN</div>
+                        <h1><span>PELADAS</span><strong>FUERA</strong></h1>
+                        <p class="tagline">Esquiva. Salta. Recoge escudos.</p>
+                        <button id="start-button"><span aria-hidden="true">▶</span> EMPEZAR</button>
                         <div class="controls-info">
-                            <span>⌨️ ESPACIO = Saltar</span>
-                            <span>← → = Moverte</span>
-                            <span class="mobile-controls-info">↔ DESLIZA para moverte · ↑ SALTA</span>
+                            <span class="desktop-controls-info"><b>← →</b> MOVER <i></i> <b>ESPACIO</b> SALTAR <i></i> <b>P</b> PAUSA</span>
+                            <span class="mobile-controls-info"><b>DESLIZA ↔</b> <i></i> <b>DESLIZA ↑</b></span>
                         </div>
                     </div>
                 </div>
                 
+                <div id="pause-screen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+                    <div class="pause-content">
+                        <div class="game-over-kicker">PARTIDA EN PAUSA</div>
+                        <h2 id="pause-title">TÓMATE UN RESPIRO</h2>
+                        <p>Tu récord está a salvo.</p>
+                        <button id="resume-button"><span aria-hidden="true">▶</span> CONTINUAR</button>
+                        <div class="pause-hint">P o ESC para volver al juego</div>
+                    </div>
+                </div>
+
                 <!-- Pantalla de Game Over -->
                 <div id="game-over" class="hidden">
                     <div class="game-over-content">
-                        <h2>💀 TE PELÓ</h2>
+                        <div class="game-over-kicker">FIN DE LA CARRERA</div>
+                        <h2>¡TE PELARON!</h2>
                         <div class="crashed-face" id="crashed-face"></div>
                         <div class="final-stats">
                             <div class="stat">
@@ -96,13 +116,15 @@
                     </div>
                 </div>
                 
-                <!-- Controles táctiles -->
-                <div id="touch-controls" class="hidden">
-                    <button id="btn-left" aria-label="Mover izquierda">◀</button>
-                    <button id="btn-jump" aria-label="Saltar">⬆ SALTO</button>
-                    <button id="btn-right" aria-label="Mover derecha">▶</button>
-                </div>
             </div>
+        </div>
+
+        <!-- Controles táctiles -->
+        <div id="touch-controls" class="hidden">
+            <button id="btn-left" aria-label="Mover izquierda">◀</button>
+            <button id="btn-jump" aria-label="Saltar">⬆ <span>SALTAR</span></button>
+            <button id="btn-right" aria-label="Mover derecha">▶</button>
+            <button id="pause-button" aria-label="Pausar partida" aria-pressed="false">Ⅱ</button>
         </div>
     </div>
 
