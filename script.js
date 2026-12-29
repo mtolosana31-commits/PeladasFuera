@@ -86,7 +86,7 @@ const PLAYER_HALF_WIDTH = 28;
 const PLAYER_HALF_HEIGHT = 40;
 const OBSTACLE_HALF_WIDTH = 46;
 const OBSTACLE_HALF_HEIGHT = 58;
-const OBSTACLE_SPAWN_Z = -2400;
+const OBSTACLE_SPAWN_Z = -1500;
 const OBSTACLE_WARNING_Z = -900;
 const OBSTACLE_IMMINENT_Z = -300;
 const RUNNER_CENTER_FROM_BOTTOM = 66;
@@ -228,7 +228,7 @@ function init() {
 
     lastFrameTime = performance.now();
     gameLoop = requestAnimationFrame(update);
-    scheduleNextObstacle();
+    scheduleNextObstacle(0);
     scheduleNextPickup();
 }
 
@@ -467,7 +467,8 @@ function getDepthOpacity(z) {
 
 function getObstacleOpacity(z) {
     if (z < OBSTACLE_SPAWN_Z) return '0';
-    return clamp((z - OBSTACLE_SPAWN_Z) / 1500, 0, 1).toFixed(2);
+    const approachProgress = clamp((z - OBSTACLE_SPAWN_Z) / 800, 0, 1);
+    return (0.52 + approachProgress * 0.48).toFixed(2);
 }
 
 function collectShield() {
@@ -549,7 +550,7 @@ function spawnObstacle() {
     // naturally projects it toward the horizon through the container perspective.
     const obstacleY = gameContainer.clientHeight / 2
         - (gameContainer.clientHeight - RUNNER_CENTER_FROM_BOTTOM);
-    obstacleEl.style.opacity = '0.01';
+    obstacleEl.style.opacity = '0.52';
 
     world.appendChild(obstacleEl);
 
