@@ -49,6 +49,7 @@
             <!-- Cielo y efectos de fondo (FUERA del mundo 3D para no tapar obstáculos) -->
             <div id="sky-gradient"></div>
             <div id="ground-glow"></div>
+            <div id="horizon-city" aria-hidden="true"></div>
 
             <!-- El mundo 3D -->
             <div id="world">
@@ -67,6 +68,14 @@
                 <div id="player">
                     <div id="player-glow"></div>
                     <div id="player-shadow"></div>
+                    <div class="runner-sprite" aria-hidden="true">
+                        <div class="runner-head"><span></span></div>
+                        <div class="runner-torso"></div>
+                        <div class="runner-arm runner-arm-left"></div>
+                        <div class="runner-arm runner-arm-right"></div>
+                        <div class="runner-leg runner-leg-left"><i></i></div>
+                        <div class="runner-leg runner-leg-right"><i></i></div>
+                    </div>
                 </div>
                 <div id="shield-indicator" class="shield-indicator hidden" aria-live="polite">◆ ESCUDO · 1 IMPACTO</div>
                 <div id="danger-warning" class="danger-warning hidden" role="status" aria-live="polite"></div>

@@ -15,6 +15,7 @@ const obstacleImages = [
 // ==========================================
 const world = document.getElementById('world');
 const ground = document.getElementById('ground');
+const laneLines = document.querySelectorAll('.lane-line');
 const playerElement = document.getElementById('player');
 const scoreElement = document.getElementById('score-value');
 const speedElement = document.getElementById('speed-value');
@@ -81,13 +82,14 @@ const playerSpeed = 13;
 const groundY = 0;
 const lanes = [-180, 0, 180];
 const swipeThreshold = 32;
-const PLAYER_HALF_WIDTH = 23;
-const PLAYER_HALF_HEIGHT = 23;
-const OBSTACLE_HALF_WIDTH = 50;
-const OBSTACLE_HALF_HEIGHT = 50;
+const PLAYER_HALF_WIDTH = 28;
+const PLAYER_HALF_HEIGHT = 40;
+const OBSTACLE_HALF_WIDTH = 46;
+const OBSTACLE_HALF_HEIGHT = 58;
 const OBSTACLE_SPAWN_Z = -2400;
-const OBSTACLE_WARNING_Z = -620;
-const OBSTACLE_IMMINENT_Z = -190;
+const OBSTACLE_WARNING_Z = -900;
+const OBSTACLE_IMMINENT_Z = -300;
+const RUNNER_CENTER_FROM_BOTTOM = 66;
 
 // Teclas
 const keys = { left: false, right: false };
@@ -189,6 +191,7 @@ function init() {
     playerY = groundY;
     velocityY = 0;
     velocityX = 0;
+    playerElement.classList.add('running');
     lastCrashedImage = '';
     lastObstacleLane = null;
     repeatedObstacleLaneCount = 0;
@@ -248,6 +251,7 @@ function pauseGame() {
     remainingPickupDelay = Math.max(0, nextPickupAt - performance.now());
     keys.left = false;
     keys.right = false;
+    playerElement.classList.remove('running');
     touchStart = null;
     pauseScreen.classList.remove('hidden');
     updatePauseButton();
@@ -261,6 +265,7 @@ function resumeGame() {
     focusBeforePause = null;
     isPaused = false;
     isGameRunning = true;
+    playerElement.classList.add('running');
     pauseScreen.classList.add('hidden');
     lastFrameTime = performance.now();
     gameLoop = requestAnimationFrame(update);
@@ -326,9 +331,9 @@ function update(timestamp) {
     }
 
     // Mover suelo — velocidad reducida para no marear
-    groundOffsetZ += gameSpeed * 0.4 * frameScale;
-    if (groundOffsetZ > 60) groundOffsetZ -= 60;
+    groundOffsetZ = (groundOffsetZ + gameSpeed * 1.1 * frameScale) % 70;
     ground.style.transform = `rotateX(85deg) translateZ(-50px) translateY(${groundOffsetZ}px)`;
+    laneLines.forEach(line => { line.style.backgroundPositionY = `${groundOffsetZ}px`; });
 
     // Los núcleos de escudo se pueden recoger aunque el obstáculo esté pasando en el mismo fotograma.
     for (let i = pickups.length - 1; i >= 0; i--) {
@@ -542,7 +547,8 @@ function spawnObstacle() {
 
     // At z=0, align the obstacle center with the runner's center. Negative z
     // naturally projects it toward the horizon through the container perspective.
-    const obstacleY = gameContainer.clientHeight / 2 - (gameContainer.clientHeight - 58);
+    const obstacleY = gameContainer.clientHeight / 2
+        - (gameContainer.clientHeight - RUNNER_CENTER_FROM_BOTTOM);
     obstacleEl.style.opacity = '0.01';
 
     world.appendChild(obstacleEl);
@@ -619,6 +625,7 @@ function getPickupDelay() {
 function triggerCollision() {
     isGameRunning = false;
     isPaused = false;
+    playerElement.classList.remove('running');
     remainingSpawnDelay = 0;
     remainingPickupDelay = 0;
     keys.left = false;
